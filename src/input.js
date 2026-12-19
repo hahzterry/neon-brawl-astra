@@ -7,6 +7,7 @@ const p1 = {
   KeyK: 'kick',
   KeyL: 'special',
   Space: 'block',
+  KeyI: 'dash',
 };
 const arrows = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ArrowDown: 'down' };
 const p2 = {
@@ -15,6 +16,7 @@ const p2 = {
   Period: 'kick',
   Slash: 'special',
   ShiftRight: 'block',
+  Enter: 'dash',
   Numpad1: 'punch',
   Numpad2: 'kick',
   Numpad3: 'special',
@@ -71,7 +73,7 @@ export class Input {
     }
     map.set(code, key);
     if (key === 'left' || key === 'right') this.edges[side].tap = key === 'left' ? -1 : 1;
-    else if (['jump', 'punch', 'kick', 'special'].includes(key)) this.edges[side].press = key;
+    else if (['jump', 'punch', 'kick', 'special', 'dash'].includes(key)) this.edges[side].press = key;
   }
 
   key(code, pressed, cpu) {

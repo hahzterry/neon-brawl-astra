@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, reach } from '../src/match.js';
-import { roster, ROUND, WIDTH } from '../src/roster.js';
-import { frames, airFrames, AIR_POSE } from '../src/frames.js';
+import { cast, roster, ROUND, WIDTH } from '../src/roster.js';
+import { ATTACK_REACH, AIR_POSE } from '../src/frames.js';
 
-const teams = [roster.slice(0, 3), roster.slice(3)];
+const teams = [roster.slice(0, 3), roster.slice(3,6)];
 const idle = { axis: 0 };
 const punch = { axis: 0, press: 'punch' };
 const kick = { axis: 0, press: 'kick' };
@@ -22,14 +22,13 @@ function seedRandom(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-test('all six characters have usable poses and reach', () => {
-  for (const id of roster) {
-    assert.equal(frames[id].length, 16);
-    for (const [x0, y0, x1, y1, pivot] of frames[id]) {
-      assert.ok(x0 >= 0 && x0 < pivot && pivot < x1 && x1 <= 1254);
-      assert.ok(y0 >= 0 && y0 < y1 && y1 <= 1254);
-    }
-    assert.ok(reach({ id }, 10) > reach({ id }, 8));
+test('all ten characters have unique names and usable 3D combat reach', () => {
+  assert.equal(roster.length,10);
+  assert.equal(new Set(roster.map(id=>cast[id].name)).size,10);
+  for(const id of roster) {
+    assert.ok(reach({id},10)>reach({id},8));
+    assert.ok(cast[id].speed>0 && cast[id].force>0);
+    assert.ok(['arc','quake','rush','wave'].includes(cast[id].style));
   }
 });
 
@@ -51,12 +50,12 @@ test('a jab has startup, hits once, and freezes the simulation briefly', () => {
   run(game, 3);
   assert.equal(game.players[1].hp, 100);
   run(game, 1);
-  assert.equal(game.players[1].hp, 93);
+  assert.equal(game.players[1].hp, 100-Math.round(7*cast[teams[0][0]].force));
   const old = game.time;
   run(game, 6);
   assert.equal(game.time, old);
   run(game, 22);
-  assert.equal(game.players[1].hp, 93);
+  assert.equal(game.players[1].hp, 100-Math.round(7*cast[teams[0][0]].force));
   assert.equal(game.players[0].attack, null);
 });
 
@@ -72,8 +71,8 @@ test('both fighters can trade a punch on the same frame', () => {
   const game = begin();
   run(game, 1, punch, punch);
   run(game, 5);
-  assert.equal(game.players[0].hp, 93);
-  assert.equal(game.players[1].hp, 93);
+  assert.equal(game.players[0].hp, 100-Math.round(7*cast[teams[1][0]].force));
+  assert.equal(game.players[1].hp, 100-Math.round(7*cast[teams[0][0]].force));
 });
 
 test('hold back or guard to block and crouch under a high punch', () => {
@@ -86,7 +85,7 @@ test('hold back or guard to block and crouch under a high punch', () => {
   const game = begin();
   run(game, 1, { ...kick, down: true }, { axis: 0, down: true });
   run(game, 13, idle, { axis: 0, down: true });
-  assert.equal(game.players[1].hp, 88);
+  assert.equal(game.players[1].hp, 100-Math.round(12*cast[teams[0][0]].force));
 });
 
 test('an input buffered in hit stop links jab, cross, kick', () => {
@@ -103,7 +102,7 @@ test('an input buffered in hit stop links jab, cross, kick', () => {
   run(game, 18);
   assert.equal(a.combo, 3);
   assert.equal(a.power, 66);
-  assert.equal(b.hp, 68);
+  assert.equal(b.hp, 100-[7,10,15].map(n=>Math.round(n*cast[a.id].force)).reduce((a,b)=>a+b,0));
 });
 
 test('double tap dashes, one late tap does not', () => {
@@ -136,7 +135,7 @@ test('projectile flies, hits at range and respects cooldown', () => {
   assert.equal(game.shots.length, 1);
   run(game, 40);
   assert.equal(game.shots.length, 0);
-  assert.equal(game.players[1].hp, 87);
+  assert.equal(game.players[1].hp, 100-Math.round(13*cast[teams[0][0]].force));
   run(game, 1, special);
   run(game, 20);
   assert.equal(game.players[0].attack, null);
@@ -168,7 +167,7 @@ test('a charged super spends power, deals extra damage and launches the rival', 
   assert.equal(game.players[0].attack.name, 'super');
   assert.equal(game.players[0].power, 0);
   run(game, 36);
-  assert.equal(game.players[1].hp, 70);
+  assert.equal(game.players[1].hp, 100-Math.round(30*cast[teams[0][0]].force));
   assert.ok(game.players[1].y > 0);
 });
 
@@ -186,7 +185,7 @@ test('a knockout brings on the next reserve and heals the winner once', () => {
   assert.equal(game.round, 2);
   assert.equal(game.players[0].hp, 60);
   assert.equal(game.players[0].power, 22);
-  assert.equal(game.players[1].id, 'dash');
+  assert.equal(game.players[1].id, teams[1][1]);
   assert.equal(game.players[1].hp, 100);
   assert.equal(game.players[1].power, 0);
   assert.equal(game.time, ROUND);
@@ -200,7 +199,7 @@ test('timeout awards the round to the healthier fighter', () => {
   assert.equal(game.timeOut, true);
   run(game, 121);
   assert.deepEqual(game.index, [1, 0]);
-  assert.equal(game.players[0].id, 'bruno');
+  assert.equal(game.players[0].id, teams[0][1]);
 });
 
 test('maximum five rounds and a winner after each team uses its reserves', () => {
@@ -217,7 +216,7 @@ test('maximum five rounds and a winner after each team uses its reserves', () =>
 });
 
 test('a double KO on the final fighters ends in a draw', () => {
-  const game = begin(true, { teams: [['kael'], ['sora']] });
+  const game = begin(true, { teams: [[roster[0]], [roster[3]]] });
   game.players.forEach((f) => (f.hp = 1));
   run(game, 1, punch, punch);
   run(game, 125);
@@ -238,12 +237,12 @@ test('randomized matches keep both fighters in bounds and always terminate', () 
   for (let n = 1; n <= 60; n++) {
     const random = seedRandom(n);
     const order = [...roster];
-    for (let i = 5; i > 0; i--) {
+    for (let i = order.length-1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [order[i], order[j]] = [order[j], order[i]];
     }
     const game = begin(false, {
-      teams: [order.slice(0, 3), order.slice(3)],
+      teams: [order.slice(0, 3), order.slice(3,6)],
       cpu: true,
       level: n % 3,
       random,
@@ -257,7 +256,8 @@ test('randomized matches keep both fighters in bounds and always terminate', () 
         assert.ok(f.power >= 0 && f.power <= 100);
         assert.ok(f.x >= 0 && f.x <= WIDTH);
         assert.ok(f.y >= 0 && f.y < 600);
-        assert.ok(f.pose === AIR_POSE ? airFrames[f.id] : frames[f.id][f.pose]);
+        assert.ok(Number.isInteger(f.pose) && f.pose>=0 && f.pose<=AIR_POSE);
+        assert.ok(f.guardMeter>=0&&f.guardMeter<=100);
       }
     }
     assert.equal(game.phase, 'over');
@@ -299,7 +299,30 @@ test('the flying kick connects only once the boot reaches the defender', () => {
   assert.equal(b.hp, 100);
   assert.equal(impact, undefined);
   run(game, 6);
-  assert.equal(b.hp, 87);
-  assert.ok(Math.abs(impact.x - a.x - reach(a, AIR_POSE)) < 4);
+  assert.equal(b.hp, 100-Math.round(13*cast[a.id].force));
+  assert.ok(Math.abs(impact.x - b.x) <= 80);
   assert.ok(Math.abs(impact.y - a.y) < 22);
+});
+
+test('a fresh timed guard counters a melee strike and gains power',()=>{
+ const game=begin();run(game,1,punch,{axis:0,block:true});run(game,5,idle,{axis:0,block:true});
+ assert.equal(game.players[1].hp,100);assert.equal(game.stats[1].parries,1);assert.ok(game.players[1].power>=18);assert.ok(game.players[0].lock>0);
+});
+test('blocking depletes guard, eventually breaks it, and recovers',()=>{
+ const game=begin();const a=game.players[0],b=game.players[1];b.guard=true;b.guardMeter=10;b.dir=-1;b.parry=0;
+ game.hit({f:a,enemy:b,name:'kick',move:{damage:15,stun:21,push:11,pose:10},dir:1,height:180});
+ assert.equal(b.guardMeter,0);assert.ok(b.guardBreak>0);assert.ok(b.hp<100);
+ run(game,130);assert.ok(b.guardMeter>0);
+});
+test('dash button moves immediately and has a cooldown',()=>{
+ const game=begin(false),a=game.players[0],x=a.x;run(game,1,{axis:0,press:'dash'});assert.ok(a.x>x);assert.ok(a.dashCooldown>0);
+});
+test('practice mode continues indefinitely with a regenerating dummy and no timer',()=>{
+ const game=begin(true,{training:true,teams:[[roster[0]],[roster[9]]]});game.players[1].hp=1;run(game,1,kick);run(game,30);
+ assert.equal(game.phase,'fight');assert.equal(game.time,ROUND);assert.equal(game.players[1].hp,100);
+});
+test('all ten fighters operate with every opponent in 1v1',()=>{
+ for(const id of roster)for(const other of roster.filter(x=>x!==id)){
+  const game=begin(true,{teams:[[id],[other]]});run(game,1,punch);run(game,25);assert.ok(game.players[1].hp<100);assert.equal(game.players[0].id,id);
+ }
 });

@@ -9,7 +9,7 @@ for (const level of [0, 1, 2]) {
     for (let seed = 1; seed <= games; seed++) {
       let state = seed;
       const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
-      const game = new Match({ level, random, teams: [roster.slice(0, 3), roster.slice(3)] });
+      const game = new Match({ level, random, teams: [roster.slice(0, 3), roster.slice(3,6)] });
       let i = 0;
       while (game.phase !== 'over' && i < 30000) {
         const [p, c] = game.players;

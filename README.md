@@ -1,82 +1,107 @@
-# Neon Brawl
+# LUV N HipHop — Atlanta After Dark
 
-[Play on Smashi Arcade](https://smashi.app/arcade/neon-brawl-astra/) · [Build details](https://smashi.app/games/the-king-of-fighters/neon-brawl-astra/)
+**An original 2.5D arcade fighter: true 3D characters, lights, stage and effects, with precise side-view fighting mechanics.** A new game edition built from the supplied Neon Brawl source.
 
-[![Neon Brawl — two fighters facing off on the waterfront](assets/cover.webp)](https://smashi.app/arcade/neon-brawl-astra/)
+## Play immediately
 
-An original 3-on-3 arcade fighter for the browser. Pick a team from six fighters and face the CPU on Easy, Normal or Hard, or play another person locally.
+- Extract this ZIP and open **index.html** in a recent desktop or mobile browser with WebGL 2 enabled.
+- Alternatively open **output/LUV-N-HipHop.html**. It is a self-contained offline HTML game (3D engine, geometry, synthesized audio, local fonts and styles embedded). No CDN/backend/account is required.
+- For iPhone/iPad, serving the files through a web host (e.g. Vercel) is recommended instead of relying on the iOS Files app to execute HTML.
+- No network multiplayer is included. Local two-player is designed for a shared keyboard or two standard gamepads; touch provides Player 1's controls.
 
-## Play
+## What's included
 
-To play offline, download and extract the [source ZIP](https://github.com/Mythfinity/neon-brawl-astra/archive/refs/heads/main.zip) and open `index.html` in your browser. The game runs directly from the folder without installing anything.
+Ten original stylized fictional game avatars with individually designed clothing, hairstyles, accessories, skin tones, body shapes, speed/strength and signature specials. These are original artist-inspired toy-style characters, not photoreal scans or licensed likeness assets.
 
-**Start Fight** launches the default match. **Team Select** lets you change the opponent mode, difficulty and order. Pick two portraits to swap them, including across teams. The fighter numbered 1 goes first. Choose **2 Players** to share a keyboard or use two standard gamepads. The on-screen touch controls drive Player 1.
+| Fighter | Archetype | Signature |
+| --- | --- | --- |
+| Guci Man | Balanced / ranged | Ice Cold |
+| Jeezy | Heavy / ground wave | Snowstorm |
+| Ciara | Agile / arc | Level Up |
+| Ushr | Rush / counter | Confession |
+| Youn Thug | Reach / arc | Slime Storm |
+| Guna | Balanced / wave | Drip Wave |
+| Nene | Heavy / ground wave | Royal Flush |
+| Zaytoven | Balanced / ground wave | Bass Drop |
+| Lil Scrapi | Heavy / rush | Crunk Charge |
+| Diamond | Agile / arc | Diamond Cut |
 
-Each bout lasts up to 60 game seconds. A knockout sends in the next reserve. The winner stays, recovers up to 16 health and keeps their power. At timeout the fighter with more health wins. A tie eliminates both active fighters. Defeat the entire opposing team to win the match.
+All names use the requested stylized spellings. This independent fictional fan-style game is not affiliated with or endorsed by any named performer. For a commercial/public launch, review the rights and permissions for names, likenesses, branding and the supplied upstream code; swap to fully fictional names in `src/roster.js` if desired. No artist photos, official logos, voice clips, songs, samples or existing game sprite assets are used.
 
-## Controls
+### Game upgrades
+
+* Real Three.js WebGL 3D nightclub: custom articulated fighters, DJ console, VIP couches, speaker cabinets, audience silhouettes, LED dance floor, light beams and 3D effects.
+* Ten open-roster fighters, each selectable into either team's three slots. Six unique active/reserve picks per 3v3 match; 1v1 uses the leading fighter on each team. Select a team slot and tap a roster portrait; choosing an already drafted avatar swaps slots.
+* 3v3 arcade knockouts, 1v1, three CPU difficulties, local versus, infinite training room with regenerating dummy.
+* Timing-based perfect guard counters, regenerating guard meter and guard breaks, dash action and cooldown, jump attacks, low sweeps, hit-confirm combos, projectile clashes and charged supers.
+* Local career XP, win count, tiers, and best combo. Arcade XP is awarded only once for completed CPU matches. It is browser-local, not an online competitive ranking.
+* Original synthesized halftime trap-inspired instrumental and synthesized fight sounds. No copyrighted recordings.
+* Touch controls with multi-pointer handling, mobile portrait/landscape, safe-area padding, readable health/guard/power meters, pause on focus loss, optional fullscreen, keyboard and standard gamepads. Reduced-motion system setting reduces effects.
+
+### Controls
 
 | Action | Player 1 | Player 2 | Standard gamepad |
 | --- | --- | --- | --- |
-| Move | A / D | Left / Right | D-pad or left stick |
-| Jump / crouch | W / S | Up / Down | Up / Down |
-| Punch | J | Comma or Numpad 1 | A |
-| Kick | K | Period or Numpad 2 | B |
-| Special | L | Slash or Numpad 3 | X |
-| Guard | Space | Right Shift or Numpad 0 | Shoulder or Y |
-| Pause | Esc or P | Esc or P | Start |
+| Move | A/D (arrows in CPU mode) | Left/right | D-pad or stick |
+| Jump/crouch | W/S | Up/down | Up/down |
+| Punch | J | Comma | A |
+| Kick | K | Period | B |
+| Special / super at MAX | L | Slash | X |
+| Guard / timed counter | Space | Right Shift | Y / shoulder |
+| Dash | I / double-tap direction | Enter / double-tap | Right trigger |
+| Pause | Esc / P | Esc / P | Start |
 
-In solo play, the arrow keys also move Player 1. M toggles audio and F requests full screen when available. In menus, navigate with arrows and Enter, or the D-pad and A. Esc or B goes back. If audio is blocked, click the sound control or use a keyboard key to activate the browser's audio context.
+Landing a jab lets you buffer punch again, then a kick for a hit-confirm string. Tap guard just before a melee strike to counter (short timing window). Success grants power but sustained blocks drain guard protection. Guard replenishes when not blocking. Power reaches MAX after enough successful attacks or receiving hits. Special has a cooldown; at MAX it becomes a stronger super.
 
-- **First combo** — Close the gap. Land a punch, tap punch again, then kick. Press the next attack as the hit spark appears.
-- **Movement** — Double-tap a direction to dash. Jump forward, then attack on the way down for a flying kick. Crouch and kick for a low sweep.
-- **Defense** — Hold away from an attack or press guard. Blocking a projectile still costs a little health.
-- **Specials** — The lightning icon dims during recharge. Land or receive hits to fill the power meter. At MAX, the next special spends the meter on a super.
+### Reusable 3D assets
 
-On a touchscreen, use the arrows, P, K, lightning bolt and shield. Landscape gives a wider view. Losing window focus pauses a match automatically.
-
-## Development
-
-Install Node.js and npm for development. The game has no backend or runtime dependencies. It saves only the sound preference in browser storage.
+`assets/models/` contains ten separate, binary glTF (.glb) files with the original modeled geometry and articulated named joint hierarchy. These are editable rigid-part models, not skinned photoreal avatars, and do not contain baked animation clips. In-game posing/animation is procedural in `src/models.js`; each model is regenerated from the same source geometry. Re-export after editing using:
 
 ```sh
 npm ci
+npm run export:models
+```
+
+### Deployment to Vercel
+
+1. Extract the ZIP; commit the contents as the repository root.
+2. Import the repository into Vercel. The included vercel.json specifies `npm ci`, `npm run build` and `dist/` (static hosting; no environment variables required).
+3. Deploy and connect your domain.
+
+For local development (Node.js 22+):
+
+```sh
+npm ci
+npm test
 npm run build
 npm start
 ```
 
-The build produces `game.js` and a portable, single-file copy at `output/Neon-Brawl.html`. The local server rebuilds on start and serves the project at [localhost](http://127.0.0.1:4188). After source edits, rebuild and reload.
+Build creates the self-contained `game.js`, portable `output/LUV-N-HipHop.html`, and publishable `dist/` directory. The local server serves http://127.0.0.1:4188.
 
-- `src/match.js` advances the simulation at 60 ticks per second. It controls AI, attack windows, collision, hit stop and round transitions.
-- `src/roster.js` and `src/frames.js` define fighter stats, sprite bounds and ground anchors.
-- `src/scene.js` draws the stage, fighters, impacts, energy attacks and reflections.
-- `src/input.js`, `src/gamepads.js`, `src/main.js` and `src/sound.js` handle controls, menus, HUD and synthesized audio.
-- [Art prompts](ART.md) document the ImageGen artwork in `assets/`. The fonts are Russo One, Chakra Petch and Press Start 2P. Their [OFL licenses](assets/licenses/) are also embedded in the portable file.
-
-## Smashi release
-
-The published build consists of `index.html`, `game.css`, `game.js` and `assets/`. The [catalog entry](smashi.json) records the original prompt, model, timing and links. Smashi groups projects by the title requested in the prompt. Neon Brawl has its own characters, art and music.
-
-### December 13, 2026
-
-- [54cac2e](https://github.com/Mythfinity/neon-brawl-astra/commit/54cac2e) preserves the initial offline game.
-- [078397c](https://github.com/Mythfinity/neon-brawl-astra/commit/078397c) reproduces the hosted release. It includes the compressed artwork, keyboard and touch hints, reduced-motion changes and a game-specific sound preference.
-- Both **Source code** buttons on Smashi open this public repository. Adding the link left the playable files unchanged.
-
-To verify a clean checkout, run `npm ci`, `npm run build` and `shasum -a 256 -c smashi.sha256`. All 20 files should report `OK`. The portable HTML is a separate build output and is excluded from the manifest.
-
-The release passed 21 combat tests and complete Chrome matches with keyboard and emulated touch input. Firefox and WebKit passed launch, attack and pause checks. Physical phones and controllers remain untested.
-
-## Verification
-
-Run the build first. The browser suite opens both local HTML entry points offline. It exercises local multiplayer rounds using actual button and key events and checks navigation, touch, virtual controllers, KOs and rematches.
+### Validation
 
 ```sh
 npm test
-node tools/balance.js
+npx playwright install chromium
 npm run check:browser
-npx playwright install webkit
-BROWSER=webkit npm run check:browser
+node tools/balance.js
 ```
 
-The default browser suite uses installed Google Chrome. The WebKit suite uses Playwright's WebKit browser. Device sizes, touch inputs and gamepads are emulated. Scripts save screenshots under `output/playwright/`.
+The 26 combat tests cover all ten fighter definitions, all 90 ordered 1v1 matchups, timing, guard/parry/break, combo, attack ranges, dash, jump, projectiles, KOs, training resets, CPU levels and 60 seeded matches. All 26 tests passed. Browser verification passed at 1280×800 desktop, 390×844 portrait, 844×390 landscape, and 320×568 compact portable HTML, including selections, keyboard damage, mobile touch controls and pause/resume. The browser verification uses emulated device sizes and touch; physical iPhones/Android devices, console-grade performance, and commercial rights approval are not asserted.
+
+## Source map
+
+- `src/roster.js`: fighter metadata, combat properties and style.
+- `src/models.js`: original mesh geometry, materials, joint animation.
+- `src/scene.js`: nightclub, renderer, camera, portraits, 3D effects.
+- `src/match.js`: fixed 60 Hz combat simulation, skills and AI.
+- `src/main.js`: UI, selection, progression, feedback.
+- `src/input.js`, `src/gamepads.js`: input adapters.
+- `src/sound.js`: original synthesized beat and effects.
+- `tools/export-models.mjs`: GLB asset exporter.
+- `ART.md`: provenance and visual design notes.
+
+### Provenance and licenses
+
+The supplied original project was Neon Brawl by Mythfinity (neon-brawl-astra), with a standalone 2D game and Smashi release metadata. This adaptation retains and extends its combat simulation and input structure; it replaces the artwork, stage, roster, brand, UI, audio score and release metadata. The original upload is unchanged. The supplied archive did not contain a root software license; verify upstream derivative-distribution permission before commercial/public redistribution. Three.js MIT and the fonts' OFL license notices are preserved under `assets/licenses/`.

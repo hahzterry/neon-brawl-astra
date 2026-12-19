@@ -1,14 +1,15 @@
 {
-  "name": "neon-brawl",
-  "version": "1.0.0",
+  "name": "luvn-hiphop",
+  "version": "2.0.0",
   "private": true,
-  "description": "A local 3-on-3 arcade fighter",
+  "description": "Original Atlanta-inspired 3D nightclub arcade fighter",
   "type": "module",
   "scripts": {
     "start": "node tools/server.js",
     "build": "node tools/build.js",
     "test": "node --test test/*.test.js",
-    "check:browser": "node test/browser.js"
+    "check:browser": "node test/browser.js",
+    "export:models": "node tools/export-models.mjs"
   },
   "devDependencies": {
     "@fontsource/chakra-petch": "^5.3.1",
@@ -16,5 +17,11 @@
     "@fontsource/russo-one": "^5.3.1",
     "esbuild": "^0.28.2",
     "playwright": "^1.66.0"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

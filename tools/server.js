@@ -9,6 +9,7 @@ const types = {
   '.html': 'text/html',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.glb': 'model/gltf-binary',
   '.svg': 'image/svg+xml',
 };
 const port = Number(process.env.PORT || 4188);

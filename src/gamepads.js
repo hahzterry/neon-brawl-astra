@@ -13,6 +13,7 @@ export function buttonsFor(pad) {
     special: button(2),
     block: button(3) || button(4) || button(5),
     start: button(9),
+    dash: button(7),
   };
 }
 

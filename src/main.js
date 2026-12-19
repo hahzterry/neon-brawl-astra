@@ -1,5 +1,5 @@
 import { Match } from './match.js';
-import { Scene, loadArt } from './scene.js';
+import { Scene, loadArt, portraitFor } from './scene.js';
 import { Input } from './input.js';
 import { Gamepads } from './gamepads.js';
 import { Sound } from './sound.js';
@@ -12,7 +12,7 @@ const scene = new Scene(get('arena'), matchMedia('(prefers-reduced-motion: reduc
 const sound = new Sound();
 const input = new Input(get('pad'));
 const controllers = new Gamepads();
-const prefs = { teams: [roster.slice(0, 3), roster.slice(3)], cpu: true, level: 1 };
+const prefs = { teams: [roster.slice(0, 3), roster.slice(3,6)], cpu: true, level: 1, teamSize:3 };
 const touch = matchMedia('(pointer:coarse)').matches;
 let screen = 'loading',
   parent = 'home',
@@ -22,18 +22,21 @@ let last = performance.now(),
   elapsed = 0,
   pendingDraw = 0;
 const icon = (id, cls = '') => '<svg aria-hidden="true" class="' + cls + '"><use href="#' + id + '"/></svg>';
-const face = (id, cls = '') => {
-  const pos = roster.indexOf(id);
-  return (
-    '<span aria-hidden="true" class="face ' +
-    cls +
-    '" style="background-position:' +
-    (pos % 3) * 50 +
-    '% ' +
-    (pos < 3 ? 0 : 100) +
-    '%"></span>'
-  );
-};
+const face = (id, cls = '') => '<span aria-hidden="true" class="face '+cls+'" style="--fighter:'+cast[id].color+';background-image:url('+portraitFor(id)+')"></span>';
+const careerKey='luvnhiphop:career:v1';
+let career={xp:0,wins:0,losses:0,streak:0,best:0};
+try{const saved=JSON.parse(localStorage.getItem(careerKey)||'null');if(saved)for(const key of Object.keys(career))if(Number.isFinite(saved[key])&&saved[key]>=0)career[key]=saved[key];}catch{}
+function rank(){return career.xp>=2500?'ATL LEGEND':career.xp>=1000?'HEADLINER':career.xp>=350?'VIP':'ROOKIE';}
+function updateCareer(){get('careerRank').textContent=rank();get('careerXP').textContent=career.xp+' XP';get('careerWins').textContent=career.wins+' W';get('careerBest').textContent=career.best+' HIT BEST';}
+function finishCareer(){
+ if(game.training||!game.cpu||game.credited)return;
+ game.credited=true;const stat=game.stats[0],win=game.winner===0;
+ const earned= Math.round((win?125:35)+stat.rounds*20+stat.parries*8)+(game.level*10);
+ career.xp+=earned;career.best=Math.max(career.best,stat.maxCombo);
+ if(win){career.wins++;career.streak++;}else{career.losses++;career.streak=0;}
+ game.earned=earned;try{localStorage.setItem(careerKey,JSON.stringify(career));}catch{}
+ updateCareer();
+}
 const say = (text) => (get('status').textContent = text);
 function label(el, text) {
   if (el.textContent !== text) el.textContent = text;
@@ -71,6 +74,7 @@ function setupTeams() {
   get('difficulty').innerHTML = option(['Easy', 'Normal', 'Hard'][prefs.level]);
   get('difficulty').title = 'CPU difficulty';
   get('difficulty').hidden = !prefs.cpu;
+  get('size').innerHTML=option(prefs.teamSize===3?'3 vs 3':'1 vs 1');
   get('lineups').innerHTML = prefs.teams
     .map(
       (team, i) =>
@@ -80,7 +84,7 @@ function setupTeams() {
         team
           .map(
             (id, j) =>
-              '<button data-act="swap" data-slot="' +
+              '<button '+(prefs.teamSize===1&&j>0?'class="reserve-slot" ':'')+'data-act="swap" data-slot="' +
               (i * 3 + j) +
               '" title="' +
               cast[id].move +
@@ -96,9 +100,19 @@ function setupTeams() {
         '</div></div>',
     )
     .join('');
+  get('rosterGrid').innerHTML=roster.map(id=>'<button class="fighter-option '+(prefs.teams.flat().includes(id)?'drafted':'')+'" data-act="draft" data-fighter="'+id+'" title="'+cast[id].move+'">'+face(id)+'<b>'+cast[id].name+'</b><small>'+cast[id].title+'</small></button>').join('');
   pick(-1);
 }
-
+function draft(id){
+ if(!cast[id])return;
+ let slot=selected;
+ if(slot<0){slot=prefs.teams.flat().indexOf(id);if(slot<0){slot=0;}}
+ const all=prefs.teams.flat(), before=all.indexOf(id);
+ if(before>=0&&before!==slot)[all[slot],all[before]]=[all[before],all[slot]];
+ else all[slot]=id;
+ prefs.teams=[all.slice(0,3),all.slice(3,6)];
+ setupTeams();pick(slot);
+}
 function pick(index) {
   selected = index;
   $$('[data-slot]').forEach((el, i) => {
@@ -108,9 +122,9 @@ function pick(index) {
   const selectedName = index < 0 ? '' : cast[prefs.teams.flat()[index]].name;
   get('teamNote').textContent =
     index < 0
-      ? 'Pick any two fighters to swap their positions.' +
+      ? 'Choose a team slot, then tap any fighter below.' +
         (prefs.cpu ? '' : ' Use a shared keyboard or two gamepads.')
-      : selectedName + ' selected. Choose another fighter to swap.';
+      : selectedName + ' selected. Choose a new fighter or another team slot.';
 }
 
 function swap(index) {
@@ -141,7 +155,7 @@ function setupHud() {
         '<div class="health" role="meter" aria-label="' +
         player +
         ' health" aria-valuemin="0" aria-valuemax="100"><i></i><b></b></div>' +
-        '<div class="reserve">' +
+        '<div class="guard-line"><i></i></div><div class="reserve">' +
         game.teams[i]
           .map((id, j) => (id === f.id ? '' : face(id, j < game.index[i] ? 'lost' : '')))
           .join('') +
@@ -158,13 +172,16 @@ function setupHud() {
   $$('.superCut').forEach((el, i) => {
     const f = game.players[i];
     el.style.setProperty('--flash', cast[f.id].color);
-    el.firstChild.style.backgroundPositionY = roster.indexOf(f.id) < 3 ? '13%' : '73%';
+    el.firstChild.style.backgroundPosition='center 34%';
   });
   get('round').textContent = 'Round ' + game.round;
+  get('signature').textContent=cast[game.players[0].id].move;
 }
 function hud() {
   const time = Math.ceil(game.time / 60);
-  label(get('timer'), String(time).padStart(2, '0'));
+  const fighter=game.players[0];
+  label(get('battleHint'),fighter.guardBreak?'Guard broken — move away until it recovers!':fighter.power>=100&&!fighter.cooldown?'MAX POWER — use your special!':fighter.cooldown?'Special recharging…':game.training?'Practice combos against the training dummy.':'Time your guard for a counter.');
+  label(get('timer'), game.training?'∞':String(time).padStart(2, '0'));
   get('timer').style.color = time <= 10 ? 'var(--pink)' : '';
   const message =
     game.phase === 'intro'
@@ -197,6 +214,8 @@ function hud() {
       hp.lastElementChild.classList.toggle('danger', f.hp < 25);
     }
     hp.firstElementChild.style.transform = 'scaleX(' + f.hpTrail / 100 + ')';
+    el.querySelector('.guard-line i').style.transform='scaleX('+ f.guardMeter/100 +')';
+    el.querySelector('.guard-line').classList.toggle('broken',!!f.guardBreak);
     el.querySelector('.energy i').style.transform = 'scaleX(' + f.power / 100 + ')';
     el.querySelector('.power').classList.toggle('max', f.power >= 100);
     el.querySelector('.power').classList.toggle('cooling', f.cooldown > 0);
@@ -209,7 +228,7 @@ function hud() {
     el.querySelector('.superCut').hidden = !f.specialTime;
     label(
       el.querySelector('.message'),
-      f.specialTime ? cast[f.id].move + '!' : f.comboTime && f.combo > 1 ? f.combo + ' Hits!' : '',
+      f.guardBreak ? 'GUARD BROKEN' : f.specialTime ? cast[f.id].move + '!' : f.comboTime && f.combo > 1 ? f.combo + ' HIT COMBO' : '',
     );
   });
 }
@@ -240,6 +259,9 @@ function show(next) {
   const paused = next === 'pause';
   if (next === 'home' || next === 'teams') game = null;
   get('app').classList.toggle('in-match', !!game);
+  get('app').classList.toggle('training',!!game?.training);
+  get('app').dataset.screen=next;
+  if(next==='home')updateCareer();
   get('arena').classList.toggle('battle', !!game);
   get('home').hidden = next !== 'home' && !(next === 'help' && parent === 'home');
   get('home').inert = panel;
@@ -252,6 +274,7 @@ function show(next) {
   get('helpPanel').hidden = next !== 'help';
   get('breakPanel').hidden = !paused && next !== 'over';
   if (paused || next === 'over') {
+    if(next==='over')finishCareer();
     get('breakTitle').textContent = paused
       ? 'Paused'
       : game.winner < 0
@@ -267,7 +290,9 @@ function show(next) {
         ? game.timeOut
           ? 'Time expired'
           : 'Double knockout'
-        : 'Match finished in ' + game.round + ' rounds';
+        : 'Match finished in ' + game.round + ' rounds'+(game.earned?' · +'+game.earned+' XP':'');
+    get('matchStats').hidden=paused;
+    if(!paused){const stat=game.stats[0];get('matchStats').textContent=stat.hits+' hits · '+stat.parries+' counters · '+stat.maxCombo+' max combo · '+stat.damage+' damage';}
     for (const btn of $$('#breakMenu button')) {
       const action = btn.dataset.act;
       btn.hidden = paused
@@ -294,12 +319,15 @@ function show(next) {
   if (!playing && game) scene.draw(game, prefs.teams, 0);
 }
 
-function start() {
+function start(training=false) {
+  const selectedTeams=prefs.teams.map(t=>t.slice(0,training?1:prefs.teamSize));
   game = new Match({
-    ...prefs,
+    ...prefs, teams:selectedTeams, training, cpu:training?false:prefs.cpu,
+
     event: (name, data) => {
       scene.effect(name, data);
       sound.fx(name);
+      if((name==='parry'||name==='guardbreak')&&navigator.vibrate&&matchMedia('(pointer:coarse)').matches)try{navigator.vibrate(name==='parry'?18:30)}catch{}
     },
   });
   setupHud();
@@ -321,8 +349,16 @@ function act(action, el, direction = 1) {
   sound.fx('select');
   switch (action) {
     case 'start':
-      start();
+      start(screen==='over'&&game?.training);
       break;
+    case 'practice':
+      start(true);
+      break;
+    case 'draft':
+      draft(el.dataset.fighter);
+      break;
+    case 'size':
+      prefs.teamSize=prefs.teamSize===3?1:3;setupTeams();break;
     case 'teams':
       show('teams');
       break;
@@ -519,15 +555,16 @@ function frame(now) {
 
 async function boot() {
   try {
-    await Promise.all([loadArt(), get('logo').decode(), document.fonts.ready]);
+    if(scene.error){get('loading').textContent=scene.error;return;}
+    await Promise.all([loadArt(), document.fonts.ready]);
   } catch {
     get('loading').textContent = 'Could not load the game art. Reload to try again.';
     return;
   }
-  get('matchLogo').src = get('logo').src;
+  updateCareer();
   get('extraHelp').textContent = touch
-    ? 'Use P to punch, K to kick, the bolt for special and the shield to guard.'
-    : 'Arrow keys also work in solo play. Press Esc to pause or M to mute.';
+    ? 'Touch: hold a direction and tap an attack. Tap Guard just before a strike to counter. Dash closes distance quickly.'
+    : 'Arrow keys also work in solo play. I dashes, Esc pauses, M mutes. Use two standard gamepads for local versus.';
   utility();
   get('loading').hidden = true;
   show('home');

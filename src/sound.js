@@ -4,7 +4,7 @@ export class Sound {
   constructor() {
     this.on = true;
     try {
-      this.on = localStorage.getItem('neon-brawl-astra:sound') !== 'off';
+      this.on = localStorage.getItem('luvnhiphop:sound') !== 'off';
     } catch {}
     this.playing = false;
   }
@@ -27,7 +27,7 @@ export class Sound {
     this.on = !this.on;
     this.unlock();
     try {
-      localStorage.setItem('neon-brawl-astra:sound', this.on ? 'on' : 'off');
+      localStorage.setItem('luvnhiphop:sound', this.on ? 'on' : 'off');
     } catch {}
     if (this.ctx) {
       this.bus.gain.setTargetAtTime(this.on ? 0.42 : 0, this.ctx.currentTime, 0.015);
@@ -86,6 +86,10 @@ export class Sound {
         this.tone('sawtooth', 220, 990, 0.38, 0.28);
         this.tone('noise', 3700, 100, 0.42, 0.31);
         break;
+      case 'parry':
+        note(880,.12,.18); note(1320,.16,.12,.06); break;
+      case 'guardbreak':
+        this.tone('noise',2200,100,.35,.27); break;
       case 'jump':
         this.tone('triangle', 110, 570, 0.24, 0.14);
         break;
@@ -135,27 +139,25 @@ export class Sound {
       const dt = Math.max(0, this.beatAt - now);
       const i = this.step % 16;
       const bar = Math.floor(this.step / 16) % 8;
-      const base = [38, 38, 34, 36, 38, 41, 34, 36][bar];
+      // Original halftime ATL-inspired beat: syncopated low 808-style bass,
+      // snare on beat three, closed hats/rolls and a spare bell counterline.
+      const base = [36,36,32,34,36,39,32,34][bar];
       const hz = (key) => 440 * 2 ** ((key - 69) / 12);
-      if (i % 4 === 0) this.tone('sine', 142, 39, 0.2, 0.39, dt);
-      if (i % 8 === 4) this.tone('noise', 2200, 640, 0.18, 0.2, dt);
-      if (i % 2 === 0 || i === 15) this.tone('noise', 8900, 6000, i % 4 === 2 ? 0.12 : 0.05, 0.1, dt);
-      if (![4, 8, 12, 15].includes(i)) {
-        const f = hz(base + [0, 12, 0, 0, 0, 7, 0, 12, 0, 12, 0, 7, 0, 0, 12, 0][i]);
-        this.tone('sawtooth', f, f, 0.14, 0.08, dt);
+      if ([0,3,6,10,14].includes(i)) {
+        this.tone('sine',125,39,.24,.37,dt);
+        const f=hz(base+(i===14?7:i===10?12:0));
+        this.tone('sine',f*1.12,f,.33,.20,dt+.012);
       }
-      const melody = (
-        bar % 2
-          ? [12, 0, 7, 0, 0, 3, 7, 0, 5, 0, 3, 0, 0, 7, 0, 0]
-          : [0, 0, 7, 0, 12, 0, 15, 0, 14, 0, 0, 7, 0, 5, 0, 0]
-      )[i];
-      if (melody) {
-        const f = hz(base + 12 + melody);
-        this.tone('square', f, f, 0.28, 0.05, dt);
-        this.tone('triangle', f * 2, f * 2, 0.4, 0.04, dt + 0.09);
+      if (i===8) {this.tone('noise',2350,980,.18,.26,dt);this.tone('noise',5500,2100,.09,.13,dt+.016);}
+      if (i%2===0||[5,11,13,15].includes(i))this.tone('noise',9000,6900,.045,i%4===0?.105:.063,dt);
+      if (i===15)for(let j=1;j<4;j++)this.tone('noise',10300,7200,.022,.065,dt+j*.024);
+      if ([0,4,7,12].includes(i)) {
+        const pitch=hz(base+24+({0:0,4:7,7:3,12:10}[i]));
+        this.tone('triangle',pitch,pitch,.28,.067,dt);
+        this.tone('sine',pitch*2,pitch*2,.18,.031,dt);
       }
       this.step++;
-      this.beatAt += 60 / 134 / 4;
+      this.beatAt += 60 / 144 / 4;
     }
   }
 }

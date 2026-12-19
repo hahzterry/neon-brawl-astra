@@ -1,5 +1,5 @@
 import { cast, clamp, ROUND, WIDTH } from './roster.js';
-import { frames, airFrames, AIR_POSE, AIR_SCALE } from './frames.js';
+import { ATTACK_REACH, AIR_POSE } from './frames.js';
 
 // Timing is measured in fixed 60 Hz simulation ticks, independent of display refresh.
 // Only connected punches can cancel recovery into the next part of a combo.
@@ -44,12 +44,15 @@ const fighter = (id, side, prior) => ({
   specialTime: 0,
   cooldown: 0,
   jumpUsed: false,
+  guardMeter: 100,
+  guardHeld: false,
+  parry: 0,
+  guardBreak: 0,
+  dashCooldown: 0,
 });
 
 export function reach(f, pose) {
-  const aerial = pose === AIR_POSE;
-  const box = aerial ? airFrames[f.id] : frames[f.id][pose];
-  return (box[2] - box[4]) * cast[f.id].scale * (aerial ? AIR_SCALE : 1);
+  return (ATTACK_REACH[pose] || 155) * cast[f.id].scale * cast[f.id].reach;
 }
 
 function idle(f) {
@@ -143,10 +146,13 @@ function cpuInput(game) {
 }
 
 export class Match {
-  constructor({ teams, cpu = true, level = 1, random = Math.random, event = () => {} }) {
+  constructor({ teams, cpu = true, level = 1, training = false, random = Math.random, event = () => {} }) {
+    if (teams.length !== 2 || teams.some(team => !team.length || team.some(id => !cast[id]))) throw new Error("Invalid lineup");
+    this.training = training;
+    this.stats = [0,1].map(() => ({hits:0,damage:0,blocks:0,parries:0,maxCombo:0,rounds:0}));
     this.teams = teams.map((team) => [...team]);
     this.cpu = cpu;
-    this.level = level;
+    this.level = Math.max(0, Math.min(2, Number.isInteger(level)?level:1));
     this.random = random;
     this.event = event;
     this.index = [0, 0];
@@ -207,7 +213,8 @@ export class Match {
       return;
     }
     const commands = [inputs[0], this.cpu ? null : inputs[1]];
-    if (this.cpu && this.freeze === 0) commands[1] = cpuInput(this);
+    if (this.training) commands[1] = {axis:0};
+    else if (this.cpu && this.freeze === 0) commands[1] = cpuInput(this);
     // Keep short taps during hit stop. They expire only on simulation ticks.
     this.players.forEach((f, i) => {
       const input = commands[i];
@@ -218,7 +225,7 @@ export class Match {
       return;
     }
     this.ticks++;
-    this.time--;
+    if (!this.training) this.time--;
     // Snapshot incoming threats before either fighter moves to avoid first-player bias.
     const threats = this.players.map((f) => !!f.attack);
     this.players.forEach((f, i) =>
@@ -280,16 +287,20 @@ export class Match {
       return true;
     });
     for (const contact of contacts) this.hit(contact);
-    if (!this.time || this.players.some((f) => f.hp <= 0)) this.finishRound();
+    if (this.training) {
+      for (const f of this.players) if (f.hp <= 0) {f.hp=100; f.hpTrail=100;f.guardMeter=100; f.lock=0; f.vx=0; this.event("reset",f);}
+    } else if (!this.time || this.players.some((f) => f.hp <= 0)) this.finishRound();
   }
 
   step(f, enemy, input, incoming) {
     f.anim++;
     f.step++;
-    for (const key of ['flash', 'cooldown', 'comboTime', 'specialTime', 'lastTap']) if (f[key]) f[key]--;
+    for (const key of ['flash', 'cooldown', 'comboTime', 'specialTime', 'lastTap', 'parry', 'guardBreak', 'dashCooldown']) if (f[key]) f[key]--;
     if (!f.comboTime) f.combo = 0;
     if (!f.flash) f.hpTrail = Math.max(f.hp, f.hpTrail - 0.8);
     if (f.buffer && --f.buffer.ttl < 0) f.buffer = null;
+    if (!input.block) f.guardHeld = false;
+    if (!f.guard && !f.guardBreak) f.guardMeter = Math.min(100, f.guardMeter + 0.45);
     if (f.lock) {
       f.lock--;
       this.integrate(f);
@@ -315,8 +326,8 @@ export class Match {
       const forward = input.axis * f.dir;
       const edge = input.tap;
       if (edge) {
-        if (edge === f.lastDirection && f.lastTap && f.y === 0) {
-          f.dash = 8;
+        if (edge === f.lastDirection && f.lastTap && f.y === 0 && !f.dashCooldown) {
+          f.dash = 8; f.dashCooldown=26;
           f.vx = 13 * edge;
           this.event('dust', f);
         }
@@ -324,7 +335,9 @@ export class Match {
         f.lastTap = 13;
       }
       const action = f.buffer?.action;
-      if (action === 'jump' && !f.y) {
+      if (action === "dash" && !f.y && !f.dashCooldown) {
+        f.dash=8; f.dashCooldown=26; f.vx=13*(input.axis || f.dir); f.buffer=null; this.event("dust",f);
+      } else if (action === 'jump' && !f.y) {
         f.vy = 23.8;
         f.vx = input.axis * 7.6;
         f.buffer = null;
@@ -345,7 +358,8 @@ export class Match {
         const threat =
           (incoming && Math.abs(f.x - enemy.x) < 310) ||
           this.shots.some((s) => s.owner !== f.side && Math.abs(s.x - f.x) < 200);
-        f.guard = input.block || (forward < 0 && threat && !f.dash);
+        f.guard = !f.guardBreak && (input.block || (forward < 0 && threat && !f.dash));
+        if (f.guard && input.block && !f.guardHeld) {f.parry=6; f.guardHeld=true;}
         f.low = Boolean(input.down);
         if (f.guard || f.low) {
           f.vx = 0;
@@ -440,12 +454,30 @@ export class Match {
   }
 
   hit({ f, enemy, name, move, dir, height }) {
-    const block = enemy.guard && enemy.dir === -dir;
+    let block = enemy.guard && enemy.dir === -dir && !enemy.guardBreak;
     const superHit = name === 'super';
     const projectile = superHit || name === 'blast';
     const damage = Math.round(move.damage * cast[f.id].force);
+    const defender = this.stats[enemy.side], attacker = this.stats[f.side];
+    // Timing a fresh manual guard rewards skill without making held guard invincible.
+    if (block && enemy.parry && !superHit && !projectile) {
+      enemy.parry = 0; enemy.power = Math.min(100, enemy.power + 18); defender.parries++;
+      enemy.lock = 0; f.lock = 20; f.attack = null; f.vx = -dir * 5;
+      this.freeze = 5;
+      this.event('parry', {x:enemy.x,y:height,dir,color:'#f9e7a6',side:enemy.side});
+      return;
+    }
+    if (block) {
+      enemy.guardMeter = Math.max(0, enemy.guardMeter - (superHit ? 38 : projectile ? 22 : name === 'kick' || name === 'sweep' ? 24 : 14));
+      if (!enemy.guardMeter) {
+        enemy.guardBreak = 100; enemy.guard = false; block = false;
+        this.event('guardbreak', {x:enemy.x,y:height,dir,color:'#ff6f71',side:enemy.side});
+      } else defender.blocks++;
+    }
+    const hpBefore = enemy.hp;
     enemy.hp = Math.max(0, enemy.hp - (block ? (projectile ? Math.floor(damage * 0.16) : 0) : damage));
-    enemy.lock = block ? 7 : move.stun;
+    enemy.lock = block ? 7 : enemy.guardBreak ? Math.max(35, move.stun) : move.stun;
+    attacker.damage += hpBefore - enemy.hp;
     if (enemy.side && this.cpu) {
       this.brain.hold = 0;
       this.brain.counter = block && !projectile && this.random() < [0.1, 0.5, 0.9][this.level];
@@ -460,6 +492,7 @@ export class Match {
       if (enemy.y > 0) enemy.vx *= 0.55;
       f.combo = f.comboTime ? f.combo + 1 : 1;
       f.comboTime = 38;
+      attacker.hits++; attacker.maxCombo = Math.max(attacker.maxCombo, f.combo);
       enemy.comboTime = 0;
     }
     if (!superHit) f.power = Math.min(100, f.power + (block ? 6 : projectile ? 14 : 22));
@@ -499,6 +532,7 @@ export class Match {
         f.retreat = f.dir > 0 ? Math.min(f.x, farEdge) : Math.max(f.x, farEdge);
       }
     }
+    if (!tied) this.stats[this.players[0].hp > this.players[1].hp ? 0 : 1].rounds++;
     this.event('ko');
   }
 

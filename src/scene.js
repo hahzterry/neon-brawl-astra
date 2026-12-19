@@ -1,400 +1,186 @@
-import { cast, roster, WIDTH, clamp } from './roster.js';
-import { frames, airFrames, AIR_POSE, AIR_SCALE } from './frames.js';
+import * as T from 'three';
+import {cast,roster,clamp} from './roster.js';
+import {makeFighter,poseFighter,mat,mesh,box,orb,cyl,ring} from './models.js';
 
-export const art = {};
-export async function loadArt() {
-  await Promise.all(
-    ['stage', 'aerial', ...roster].map(async (id) => {
-      const img = new Image();
-      img.src = window.bundledArt?.[id] || 'assets/' + id + '.webp';
-      await img.decode();
-      art[id] = img;
-    }),
-  );
+const portraits = {};
+export const portraitFor=id=>portraits[id]||'';
+export async function loadArt(){ /* All geometry and typography are generated locally. */ }
+
+const floorM=mat(0x17101e,.38,.32), wall=mat(0x18111f,.17,.8), dark=mat(0x09080e,.2,.66),
+ gold=mat(0xa88b50,.75,.4), seat=mat(0x5c224b,.25,.62), neonPink=mat(0xff408f,.15,.38,0xff1975,2.2),
+ neonGold=mat(0xffcb73,.2,.38,0xff9f35,1.7), neonBlue=mat(0x48cbd8,.12,.4,0x18bacf,1.9);
+const planeGeo=new T.PlaneGeometry(1,1), circleGeo=new T.CircleGeometry(1,36), torusGeo=new T.TorusGeometry(1,.035,8,32);
+function textTexture(top,bottom,large=false){
+ const cvs=document.createElement('canvas');cvs.width=1024;cvs.height=256;const c=cvs.getContext('2d');
+ const g=c.createLinearGradient(0,0,1024,256);g.addColorStop(0,'#130a20');g.addColorStop(.5,'#33122e');g.addColorStop(1,'#100e1c');c.fillStyle=g;c.fillRect(0,0,1024,256);
+ c.strokeStyle='#e9b85f';c.lineWidth=6;c.strokeRect(15,15,994,226);
+ c.textAlign='center';c.fillStyle='#f8e4b5';c.font='bold 105px sans-serif';c.fillText(top,512,117);
+ c.font='bold 33px sans-serif';c.fillStyle='#ff91be';c.fillText(bottom,512,184);
+ const tx=new T.CanvasTexture(cvs);tx.colorSpace=T.SRGBColorSpace;return tx;
+}
+function stage(scene){
+ const world=new T.Group();scene.add(world);
+ box(world,floorM,0,-.12,0,22,.22,12);
+ box(world,dark,0,2.6,-4.7,23,6,.30);
+ box(world,wall,0,.75,-3.25,14.5,1.45,2.25);
+ box(world,gold,0,1.42,-2.34,14.5,.05,.06);
+ // LED tiles, stage outline, club booth and concentric lighting architecture.
+ for(let i=-9;i<=9;i++) {
+  box(world,i%2?neonPink:neonBlue,i*1.15,0.008,-1.9,1.02,.018,.045);
+  box(world,mat(0x2f2235,.48,.40),i*1.15,-.008,0,1.08,.012,3.7);
+  box(world,i%2?neonPink:neonGold,i*1.15,0.015,2.0,1.02,.018,.035);
+ }
+ for(let i=-4;i<=4;i++){
+  box(world,wall,i*2.55,2.85,-4.45,2.40,4.75,.22);
+  box(world,gold,i*2.55-1.19,2.86,-4.28,.035,4.75,.04);
+  if(i!==0)box(world,i%2?neonPink:neonBlue,i*2.55,3.1,-4.15,.08,3.5,.07);
+ }
+ // Central DJ console / geometric panels.
+ box(world,dark,0,1.55,-3.1,4.7,1.05,1.08);
+ box(world,gold,0,2.095,-3.1,4.9,.065,1.19);
+ box(world,neonPink,0,1.46,-2.55,4.42,.05,.045);
+ const sign=mesh(world,planeGeo,new T.MeshBasicMaterial({map:textTexture('LUV N HIPHOP','A T L A N T A   /   A F T E R   D A R K')}),0,3.46,-4.0,6.0,1.50,1);
+ for(const i of [-1,1]){
+  box(world,seat,i*5.2,1.30,-3.1,3.0,.75,.85);
+  box(world,seat,i*5.2,1.8,-3.46,3.0,.76,.25);
+  for(let j=0;j<4;j++)box(world,gold,i*5.2-1.15+j*.76,1.59,-3.0,.032,.56,.05);
+  box(world,dark,i*3.5,2.07,-3.3,1.05,1.55,.58);
+  for(const y of [1.76,2.36]){
+   const sp=cyl(world,mat(0x302933,.25,.65),i*3.5,y,-2.98,.34,.085,.34);sp.rotation.x=Math.PI/2;
+   ring(world,neonGold,i*3.5,y,-2.92,.30,.30,.065);
+   orb(world,dark,i*3.5,y,-2.88,.125,.125,.045);
+  }
+  box(world,gold,i*7.65,2.4,-3.75,.14,4.8,.14);
+  box(world,neonPink,i*7.65,2.4,-3.65,.06,4.7,.05);
+ }
+ // Original audience silhouettes. Instancing keeps mobile draw calls low.
+ const audienceMat=mat(0x412c3e,.05,.88);
+ const heads=new T.InstancedMesh(new T.SphereGeometry(.145,10,7),audienceMat,24);
+ const bodies=new T.InstancedMesh(new T.CapsuleGeometry(.19,.35,2,6),audienceMat,24);
+ const dummy=new T.Object3D();for(let i=0;i<24;i++){
+  const x=(i<12?-1:1)*(2.7+(i%12)*.36), z=-2.80-(i%2)*.22, h=1.72+Math.sin(i*2.4)*.15;
+  dummy.position.set(x,h+.43,z);dummy.rotation.set(0,i*.8,0);dummy.scale.set(1,.98,1);dummy.updateMatrix();heads.setMatrixAt(i,dummy.matrix);
+  dummy.position.y-=.37;dummy.updateMatrix();bodies.setMatrixAt(i,dummy.matrix);
+ }world.add(heads,bodies);
+ // Transparent volumetric beams in the back only; never occlude hit readability.
+ const beams=[];for(let i=0;i<5;i++){
+  const x=(i-2)*2.8;
+  const cone=new T.Mesh(new T.ConeGeometry(.75,4.2,16,1,true),new T.MeshBasicMaterial({color:i%2?0x7a94ff:0xef2a87,transparent:true,opacity:.075,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}));
+  cone.position.set(x,3.5,-2.4);cone.rotation.z=Math.PI+(i-2)*.18; world.add(cone);beams.push(cone);
+  orb(world,i%2?neonBlue:neonPink,x,5.55,-2.4,.22,.12,.22);
+ }
+ box(world,gold,0,5.5,-3.9,20,.07,.08);
+ return {world,beams};
 }
 
-const tau = Math.PI * 2;
-const rand = (low, high) => low + Math.random() * (high - low);
-function ellipse(c, x, y, rx, ry, color) {
-  c.fillStyle = color;
-  c.beginPath();
-  c.ellipse(x, y, rx, ry, 0, 0, tau);
-  c.fill();
+function lightScene(scene){
+ scene.add(new T.HemisphereLight(0xf2d7f7,0x51324b,2.05));
+ const key=new T.DirectionalLight(0xfff1d5,3.1);key.position.set(-3,7,6);scene.add(key);
+ const rim=new T.DirectionalLight(0xff6aad,2.3);rim.position.set(6,4,-5);scene.add(rim);
+ const fill=new T.DirectionalLight(0x65bbff,1.0);fill.position.set(-6,3,1);scene.add(fill);
 }
-function polygon(c, points, color) {
-  c.beginPath();
-  for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
-  c.closePath();
-  c.fillStyle = color;
-  c.fill();
-}
-function glow(c, x, y, r, color) {
-  const gradient = c.createRadialGradient(x, y, 0, x, y, r);
-  gradient.addColorStop(0, color);
-  gradient.addColorStop(1, color.slice(0, 7) + '00');
-  c.fillStyle = gradient;
-  c.fillRect(x - r, y - r, 2 * r, 2 * r);
-}
-
-function sprite(c, id, pose, x, y, dir, scale, reflect = false) {
-  const aerial = pose === AIR_POSE;
-  if (aerial) scale *= AIR_SCALE;
-  const [x0, y0, x1, y1, pivot] = aerial ? airFrames[id] : frames[id][pose];
-  const padding = aerial ? 0 : 3;
-  const w = x1 - x0 + 2 * padding,
-    h = y1 - y0 + 2 * padding;
-  c.save();
-  c.imageSmoothingEnabled = scale < 1.15;
-  c.translate(Math.round(x), Math.round(y));
-  c.scale(dir * scale, (reflect ? -1 : 1) * scale);
-  c.drawImage(
-    art[aerial ? 'aerial' : id],
-    x0 - padding,
-    y0 - padding,
-    w,
-    h,
-    x0 - padding - pivot,
-    padding - h,
-    w,
-    h,
-  );
-  c.restore();
-}
-
-function character(c, floor, f, scale, menu = false) {
-  const x = f.x,
-    y = floor - f.y;
-  const w = (f.pose === 14 ? 172 : 119) * scale;
-  c.save();
-  c.globalAlpha = 1 - clamp(f.y / 380, 0, 0.7);
-  ellipse(c, x, floor, w, 14 * scale, '#04022180');
-  ellipse(c, x, floor, w * 0.85, 8 * scale, '#06021bba');
-  c.save();
-  c.globalAlpha = 0.23;
-  sprite(c, f.id, f.pose, x, floor + f.y + 3, f.dir, scale, true);
-  c.restore();
-  c.restore();
-  if (f.dash || f.specialTime > 38) {
-    c.save();
-    c.globalAlpha = 0.3;
-    sprite(c, f.id, f.pose, x - f.dir * 34, y, f.dir, scale);
-    c.restore();
+export class Scene{
+ constructor(canvas,reduced){
+  this.canvas=canvas;this.reduced=reduced;this.invalidated=true;this.clock=0;this.particles=[];this.shake=0;this.models=new Map();this.shots=[];this.fx=[];
+  try{
+   this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+   this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.20;
+   this.renderer.setClearColor(0x110b1b);
+  }catch(err){
+   // WebGL is essential to the true 3D edition; report it clearly instead of leaving a black screen.
+   this.error='WebGL 2 is unavailable. Enable hardware acceleration or try a recent Chrome, Safari or Firefox.';
+   return;
   }
-  if (f.specialTime > 30) {
-    glow(c, x, y - 135, 215, cast[f.id].color + 'bd');
-    for (let i = 0; i < 10; i++) {
-      const t = (f.specialTime * 7 + i * 47) % 270;
-      const dx = 105 * Math.sin(i * 12.7);
-      polygon(c, [x + dx, y - t, x + dx + 5, y - t, x + dx - 5, y - t - 68], cast[f.id].color);
-    }
+  this.scene=new T.Scene();this.scene.background=new T.Color(0x140d22);this.scene.fog=new T.Fog(0x140d22,17,34);
+  lightScene(this.scene);this.stage=stage(this.scene);
+  this.camera=new T.OrthographicCamera(-7,7,4,-4,.1,80);this.camera.position.set(0,4,13);this.camera.lookAt(0,2.0,0);
+  this.size=13.7;this.cx=0;
+  this.shadowMat = new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.42,depthWrite:false});
+  this.shadows=Array.from({length:2},()=>{const s=new T.Mesh(circleGeo,this.shadowMat);s.rotation.x=-Math.PI/2;s.scale.set(.75,.42,1);this.scene.add(s);return s;});
+  this.fxGroup=new T.Group();this.scene.add(this.fxGroup);
+  this.buildPortraits();
+  this.resize();new ResizeObserver(()=>this.resize()).observe(canvas);
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.contextLost=true;document.getElementById('status').textContent='3D graphics interrupted. Reload to recover.';});
+  canvas.addEventListener('webglcontextrestored',()=>{this.contextLost=false;this.invalidated=true;});
+ }
+ buildPortraits(){
+  const sc=new T.Scene();sc.background=new T.Color(0x211629);lightScene(sc);
+  const cam=new T.OrthographicCamera(-.77,.77,.9,-.9,.05,20);cam.position.set(1.0,2.3,5.5);cam.lookAt(0,2.1,0);
+  this.renderer.setPixelRatio(1);this.renderer.setSize(192,224,false);
+  for(const id of roster){
+   const model=makeFighter(id);this.models.set(id,model);
+   sc.add(model);poseFighter(model,{id,x:640,y:0,dir:1,pose:0,anim:0},0,true);
+   model.rotation.y=.08;this.renderer.render(sc,cam);portraits[id]=this.canvas.toDataURL('image/webp',.88);
+   sc.remove(model);
   }
-  sprite(c, f.id, f.pose, x, y, f.dir, scale);
-  if (f.flash > 4 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    c.save();
-    c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = 0.58;
-    sprite(c, f.id, f.pose, x, y, f.dir, scale);
-    c.restore();
+ }
+ resize(){
+  if(!this.renderer)return;
+  const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
+  this.w=w;this.h=h;this.aspect=w/h;
+  const dpr=Math.min(window.devicePixelRatio||1,matchMedia('(pointer:coarse)').matches?1.35:1.7,1500/w);
+  this.renderer.setPixelRatio(Math.max(.75,dpr));this.renderer.setSize(w,h,false);this.invalidated=true;
+ }
+ effect(name,d){
+  if(!this.renderer)return;
+  if(['hit','block','parry','guardbreak','clash'].includes(name)&&d){
+   this.fx.push({x:(d.x-640)/100,y:(d.y||110)/100,life:18,max:18,color:d.color||'#fff2af',kind:name});
+   if(!this.reduced)this.shake=name==='hit'?Math.max(this.shake,d.superHit ? .20 : .075):.035;
+  }else if(name==='dust'&&d){
+   this.fx.push({x:(d.x-640)/100,y:.08,life:12,max:12,color:'#aa809a',kind:'dust'});
+  }else if(name==='round'){this.fx=[];}
+ }
+ draw(game,teams,dt){
+  if(!this.renderer||this.contextLost)return;
+  this.invalidated=false;this.clock+=dt||0;
+  const menu=!game;
+  let actors=game?.players||[{id:teams[0][0],x:420,y:0,dir:1,pose:0,anim:0},{id:teams[1][0],x:860,y:0,dir:-1,pose:0,anim:10}];
+  const portrait=this.aspect<1;
+  if(menu){
+   // Wide home screen leaves the left half for navigation; portrait centers the duo.
+   actors=actors.map((f,i)=>({...f,x:portrait?440+i*400:830+i*290}));
   }
-  if (!menu && f.attack?.t > 4 && (f.pose === 10 || f.pose === 11) && !f.attack.contact) {
-    c.save();
-    c.translate(x, y);
-    c.scale(f.dir * scale, scale);
-    const low = f.pose === 11;
-    const r = frames[f.id][f.pose][2] - frames[f.id][f.pose][4];
-    c.translate(0, low ? -44 : -122);
-    c.rotate(low ? 0.01 : -0.42);
-    c.globalAlpha = 0.38;
-    c.beginPath();
-    c.arc(0, 0, r, 0, 0.86);
-    c.quadraticCurveTo(r - 6, 64, r - 14, 0);
-    c.fillStyle = '#fff6cf';
-    c.fill();
-    c.restore();
+  for(const m of this.models.values())m.visible=false;
+  actors.forEach((f,i)=>{
+   const model=this.models.get(f.id); if(!model)return;
+   // Draft prevents duplicate picks; both distinct models stay visible.
+   if(model.parent!==this.scene)this.scene.add(model);
+   model.visible=true;poseFighter(model,f,this.clock,menu);
+   this.shadows[i].position.set((f.x-640)/100,.027,0);this.shadows[i].scale.set(.75-f.y*.001,.39-f.y*.0004,1);
+   this.shadows[i].visible=true;
+  });
+  let wanted,cx,cy;
+  if(menu){wanted=portrait?8.7:13.1;cx=portrait?0:0;cy=portrait?2.2:2.1;}
+  else{
+   const gap=Math.abs(actors[0].x-actors[1].x)/100;
+   wanted=clamp(gap+(portrait?3.0:3.8),portrait?7.5:8.5,13.5);cx=clamp(((actors[0].x+actors[1].x)/2-640)/100,-2.3,2.3);
+   cy=1.78; 
+   if(portrait){wanted=Math.max(wanted,8.4);cy=1.75;}
   }
-}
-
-function projectile(c, s, floor) {
-  c.save();
-  c.translate(s.x, floor - s.y);
-  c.scale((s.dir * s.r) / 36, s.r / 36);
-  c.globalCompositeOperation = 'lighter';
-  glow(c, 0, 0, 94, s.color + 'aa');
-  for (let i = 0; i < 13; i++) {
-    const v = Math.sin(i * 4.2 + s.age * 0.3);
-    const dy = v * 28;
-    const length = 60 + ((i * 27 + s.age * 4) % 100);
-    polygon(c, [18, dy / 2, -length, dy * 1.6, -40, dy - 9], s.color + '9c');
+  this.size+=(wanted-this.size)*(menu?.22:.14);this.cx+=(cx-this.cx)*.17;
+  const w=this.size,h=w/this.aspect;
+  this.camera.left=-w/2;this.camera.right=w/2;this.camera.top=h/2;this.camera.bottom=-h/2;
+  const shake=this.reduced?0:Math.sin(this.clock*2.8)*this.shake;this.shake*=.80;
+  this.camera.position.set(this.cx+shake,4.1,13.2);
+  this.camera.lookAt(this.cx,cy,0);this.camera.updateProjectionMatrix();
+  for(let i=0;i<this.stage.beams.length;i++)this.stage.beams[i].rotation.z=Math.PI+(i-2)*.18+(this.reduced?0:Math.sin(this.clock*.012+i)*.17);
+  // Reuse one fixed-size pool of 3D projectile and impact meshes.
+  const effects=[...(game?.shots||[]).map(s=>({kind:'shot',x:(s.x-640)/100,y:s.y/100,r:s.r/100,color:s.color,super:s.super,age:s.age,life:1,max:1})),...this.fx];
+  while(this.fxGroup.children.length<effects.length){
+   const e=new T.Group();const core=new T.Mesh(new T.SphereGeometry(.15,12,8),new T.MeshBasicMaterial({color:0xffffff,transparent:true}));
+   const halo=new T.Mesh(torusGeo,new T.MeshBasicMaterial({color:0xffab33,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+   e.add(core,halo);this.fxGroup.add(e);
   }
-  if (s.id === 'bruno') {
-    // A ground wave with a jagged front.
-    for (let j = 0; j < 6; j++) {
-      const x = 34 - j * 17;
-      polygon(
-        c,
-        [x, 31, x + 18, -58 + Math.sin(j * 3 + s.age * 0.6) * 21, x - 35, 31],
-        j % 2 ? s.color : '#ffdf4a',
-      );
-    }
-    ellipse(c, 0, 28, 66, 8, '#fffbd7');
-  } else if (s.id === 'sora' || s.id === 'ika') {
-    // Sky Arc spirals around its core. Rose Flash sheds pink petals.
-    const petals = s.id === 'ika';
-    c.rotate(s.age * (petals ? 0.23 : -0.2));
-    const count = petals ? 6 : 3;
-    for (let j = 0; j < count; j++) {
-      c.rotate(tau / count);
-      c.fillStyle = s.color;
-      c.beginPath();
-      c.moveTo(6, 5);
-      if (petals) {
-        c.bezierCurveTo(22, -36, 38, -27, 46, -7);
-        c.quadraticCurveTo(28, 19, 6, 5);
-      } else {
-        c.quadraticCurveTo(73, -34, 3, -58);
-        c.quadraticCurveTo(43, -39, -9, -8);
-      }
-      c.fill();
-    }
-    ellipse(c, 0, 0, 21, 21, '#fffef9');
-  } else if (s.id === 'dash') {
-    for (let j = 0; j < 3; j++) {
-      c.strokeStyle = j === 1 ? '#ffffff' : s.color;
-      c.lineWidth = 6;
-      c.beginPath();
-      c.ellipse(10 - j * 27, 0, 17, 35 + 8 * Math.sin(s.age * 0.4 + j), -0.23, 0, tau);
-      c.stroke();
-    }
-    polygon(c, [-90, 0, 12, -22, 54, 0, 12, 22], '#f6ffe6');
-  } else {
-    c.rotate(s.age * 0.2);
-    const count = s.id === 'ren' ? 4 : 9;
-    for (let i = 0; i < count; i++) {
-      c.rotate(tau / count);
-      polygon(c, s.id === 'ren' ? [0, -19, 56, 0, 0, 19] : [0, 0, 12, -32, 46, -24, 34, -8, 29, 5], s.color);
-    }
-    ellipse(c, 0, 0, 26, 26, '#fffada');
-  }
-  c.restore();
-}
-
-export class Scene {
-  constructor(canvas, reduced) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
-    this.reduced = reduced;
-    this.particles = [];
-    this.shake = 0;
-    this.clock = 0;
-    this.embers = Array.from({ length: 75 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      speed: rand(0.00028, 0.0013),
-      size: rand(1, 3),
-      seed: rand(0, 6),
-    }));
-    this.resize();
-    new ResizeObserver(() => this.resize()).observe(canvas);
-  }
-
-  resize() {
-    this.invalidated = true;
-    this.w = this.canvas.clientWidth;
-    this.h = this.canvas.clientHeight;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2, 2560 / this.w);
-    this.canvas.width = Math.round(this.w * this.pixelRatio);
-    this.canvas.height = Math.round(this.h * this.pixelRatio);
-  }
-
-  effect(type, data) {
-    if (type === 'round') {
-      this.particles.length = 0;
-      this.shake = 0;
-    }
-    if (this.reduced) return;
-    if (type === 'ko') this.shake = 13;
-    if (!data) return;
-    if (type === 'jump' || type === 'dust') {
-      for (let i = 0; i < 9; i++) {
-        this.particles.push({
-          kind: 'dust',
-          x: data.x + rand(-65, 65),
-          y: 0,
-          dx: rand(-4, 4),
-          dy: rand(0, 3),
-          life: 13,
-          ttl: 13,
-        });
-      }
-    }
-    if (['clash', 'hit', 'block'].includes(type)) {
-      const guard = type === 'block';
-      const size = data.superHit ? 1.65 : guard ? 0.7 : 1;
-      this.shake = size * 7;
-      this.particles.push({ kind: 'impact', guard, size, x: data.x, y: data.y, life: 11, ttl: 11 });
-      for (let i = 0; i < 20 * size; i++) {
-        const a = rand(0, tau),
-          speed = rand(4, 17) * size;
-        const life = rand(10, 26);
-        this.particles.push({
-          kind: 'spark',
-          x: data.x,
-          y: data.y,
-          dx: Math.cos(a) * speed,
-          dy: Math.sin(a) * speed,
-          color: guard ? '#74faff' : ['#ffe334', '#ff4b27', '#fffceb'][i % 3],
-          life,
-          ttl: life,
-        });
-      }
-    }
-  }
-
-  drawEffect(c, p, floor) {
-    c.save();
-    c.translate(p.x, floor - p.y);
-    const t = p.life / p.ttl;
-    c.globalAlpha = Math.min(t * 1.8, 1);
-    if (p.kind === 'impact') {
-      const r = p.size * (1.15 - t * 0.5);
-      c.scale(r, r);
-      glow(c, 0, 0, 125, p.guard ? '#39dbffac' : '#ff6114da');
-      if (p.guard) {
-        c.strokeStyle = '#eaffff';
-        c.lineWidth = 6 * t;
-        c.beginPath();
-        c.arc(0, 0, 56, 0, tau);
-        c.stroke();
-      } else {
-        for (let j = 0; j < 2; j++) {
-          const points = [];
-          for (let i = 0; i < 24; i++) {
-            const a = (i / 24) * tau,
-              d = i % 2 ? 22 : i % 6 ? 65 : 123;
-            points.push(d * Math.cos(a + 0.32), d * Math.sin(a + 0.32));
-          }
-          polygon(c, points, j ? '#fffce0' : '#ffb300');
-          c.scale(0.72, 0.72);
-        }
-      }
-    } else if (p.kind === 'spark') {
-      c.rotate(Math.atan2(-p.dy, p.dx));
-      polygon(c, [-33 * t, 1, 7, 0, 0, 4], p.color);
-    } else {
-      ellipse(c, 0, 0, 17 * (1 - t), 9 * (1 - t), '#d0d5f483');
-    }
-    c.restore();
-  }
-
-  background(c, w, h, menu, portrait) {
-    const t = this.clock;
-    const img = art.stage;
-
-    const sw = Math.max(w, Math.min(w * (portrait ? 1.95 : menu ? 1.13 : 1.42), (h * 16) / 9));
-    const sh = Math.max(h, Math.min(h * 1.23, (w * 9) / 16));
-    const sx = (w - sw) / 2,
-      sy = (h - sh) * 0.69 - (portrait ? h * 0.245 : 0);
-    c.fillStyle = '#08091f';
-    c.fillRect(0, 0, w, h);
-    c.drawImage(img, sx, sy, sw, sh);
-    if (portrait)
-      c.drawImage(img, 0, img.height * 0.88, img.width, img.height * 0.12, sx, sy + sh - 2, sw, h * 0.3 + 3);
-    if (!this.reduced) {
-      // Tiny moving reflected highlights on the bay and street.
-      for (let i = 0; i < 76; i++) {
-        const u = (i * 0.61803) % 1;
-        const v = i < 38 ? 0.547 + (0.046 * ((i * 17) % 37)) / 37 : 0.704 + (0.26 * ((i * 13) % 37)) / 37;
-        const x = sx + sw * (0.23 + u * 0.54),
-          y = sy + sh * v;
-        const wave = Math.sin(i * 13.4 + t * 0.048);
-        if (wave < 0.25) continue;
-        c.fillStyle = i % 2 ? '#9aefff80' : '#ffc7e484';
-        c.fillRect(x + wave * 6, y, sw * 0.013 * wave, Math.max(1, sh / 650));
-      }
-    }
-    const shade = c.createLinearGradient(0, 0, 0, h);
-    shade.addColorStop(0, menu ? '#01071c3d' : '#02051ecc');
-    shade.addColorStop(0.33, menu ? '#08052614' : '#06041b38');
-    shade.addColorStop(0.65, menu ? '#04021926' : '#07051838');
-    shade.addColorStop(0.82, portrait ? '#050622cd' : '#05061919');
-    shade.addColorStop(1, portrait ? '#08091f' : '#030522ed');
-    c.fillStyle = shade;
-    c.fillRect(0, 0, w, h);
-
-    if (!this.reduced) {
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      for (const e of this.embers) {
-        const u = e.x + Math.sin(t * 0.012 + e.seed) * 0.015;
-        const v = 1 - ((e.y + t * e.speed) % 1);
-        const s = e.size * Math.min(1.7, h / 650);
-        c.globalAlpha = Math.max(0, Math.sin(e.seed + t * 0.029) * 0.92);
-        c.fillStyle = u < 0.5 ? '#ff8b38' : '#26dfff';
-        c.fillRect(u * w, v * h, s, s * 1.3);
-      }
-      c.restore();
-    }
-  }
-
-  draw(game, teams, dt) {
-    const c = this.ctx,
-      { w, h, pixelRatio } = this;
-    if (!w || !h) return;
-    this.clock += dt;
-    const portrait = !game && w / h < 0.91;
-    this.invalidated = false;
-    let view = WIDTH,
-      center = WIDTH / 2;
-    if (game && w / h < 1.4) {
-      // Tighten the view on narrow screens but always keep both fighters in frame.
-      const [a, b] = game.players;
-      view = clamp(Math.abs(b.x - a.x) + 408, 890, WIDTH);
-      center = clamp((a.x + b.x) / 2, view / 2, WIDTH - view / 2);
-    }
-    const scale = Math.min(w / view, h / 655);
-    c.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    c.save();
-    if (game && this.shake > 0.3 && !this.reduced) {
-      const amp = this.shake * scale;
-      c.translate(rand(-amp, amp), rand(-amp, amp));
-      this.shake *= 0.78 ** dt;
-    }
-    this.background(c, w, h, !game, portrait);
-    if (!game) {
-      const height = portrait ? Math.min(h * 0.228, w * 0.47) : Math.min(h * 0.49, w * 0.298);
-      const floor = portrait ? h * 0.585 : h * 0.828;
-      const spread = portrait ? 0.246 : clamp((0.285 * h * 1.78) / w, 0.235, 0.29);
-      for (let i = 0; i < 2; i++) {
-        const id = teams[i][0];
-        const pose = this.reduced
-          ? 0
-          : [1, 0, 3, 2, 3, 0][Math.floor((this.clock + i * 31) / (i ? 11 : 10)) % 6];
-        character(
-          c,
-          floor,
-          { id, x: w * (0.5 + (i ? spread : -spread)), dir: i ? -1 : 1, pose, y: 0 },
-          (height / 278) * cast[id].scale,
-          true,
-        );
-      }
-    } else {
-      c.translate(w * 0.5 - center * scale, h * 0.813);
-      c.scale(scale, scale);
-      for (const f of [...game.players].sort((a, b) => Number(!!a.attack) - Number(!!b.attack))) {
-        character(c, 0, f, cast[f.id].scale);
-      }
-      for (const shot of game.shots) projectile(c, shot, 0);
-      for (const p of this.particles) {
-        this.drawEffect(c, p, 0);
-        p.life -= dt;
-        if (p.kind !== 'impact') {
-          p.x += p.dx * dt;
-          p.y += p.dy * dt;
-          p.dy -= 0.48 * dt;
-        }
-      }
-      this.particles = this.particles.filter((p) => p.life > 0);
-    }
-    c.restore();
-  }
+  this.fxGroup.children.forEach((group,i)=>{
+   const e=effects[i];group.visible=!!e;if(!e)return;
+   const [core,halo]=group.children;group.position.set(e.x,e.y,e.kind==='shot'?.18:.45);
+   const phase=1-e.life/e.max, s=e.kind==='shot'?(e.super?1.9:1):.55+phase*2.4;
+   group.scale.setScalar(Math.max(.1,s));halo.rotation.set(e.kind==='dust'?Math.PI/2:0,0,this.clock*.05);
+   core.material.color.set(e.color);core.material.opacity=e.kind==='shot'?1:Math.max(0,1-phase*1.4);
+   halo.material.color.set(e.color);halo.material.opacity=e.kind==='shot'?.95:Math.max(0,1-phase);
+   halo.scale.setScalar(e.kind==='shot'?.31:.53);core.scale.setScalar(e.kind==='shot'?1.1:.9);
+  });
+  if(dt>0)this.fx=this.fx.filter(e=>(e.life-=Math.max(.5,dt))>0);
+  this.renderer.render(this.scene,this.camera);
+ }
 }
