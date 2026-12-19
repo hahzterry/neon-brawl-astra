@@ -1,4 +1,4 @@
-# LUV N HipHop — Atlanta After Dark
+# LUV N ATL — Atlanta After Dark
 
 **An original 2.5D arcade fighter: true 3D characters, lights, stage and effects, with precise side-view fighting mechanics.** A new game edition built from the supplied Neon Brawl source.
 

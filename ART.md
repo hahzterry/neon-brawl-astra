@@ -1,4 +1,4 @@
-# LUV N HipHop — art and asset direction
+# LUV N ATL — art and asset direction
 
 Original fictional stylized 3D hip-hop vinyl/toy-style fighters. All ten characters use true geometry created for this game in `src/models.js`, with custom proportions, material palettes, eyewear, jewelry and hairstyles. `assets/models/*.glb` are reusable binary glTF assets exported from the same runtime character builders; pose animation is performed procedurally in-game. Their names and broad performance personas were supplied by the user. These are not official merchandise, licensed likeness scans, or representations of real conduct.
 

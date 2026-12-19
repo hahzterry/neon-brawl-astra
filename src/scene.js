@@ -39,7 +39,7 @@ function stage(scene){
  box(world,dark,0,1.55,-3.1,4.7,1.05,1.08);
  box(world,gold,0,2.095,-3.1,4.9,.065,1.19);
  box(world,neonPink,0,1.46,-2.55,4.42,.05,.045);
- const sign=mesh(world,planeGeo,new T.MeshBasicMaterial({map:textTexture('LUV N HIPHOP','A T L A N T A   /   A F T E R   D A R K')}),0,3.46,-4.0,6.0,1.50,1);
+ const sign=mesh(world,planeGeo,new T.MeshBasicMaterial({map:textTexture('LUV N ATL','A T L A N T A   /   A F T E R   D A R K')}),0,3.46,-4.0,6.0,1.50,1);
  for(const i of [-1,1]){
   box(world,seat,i*5.2,1.30,-3.1,3.0,.75,.85);
   box(world,seat,i*5.2,1.8,-3.46,3.0,.76,.25);
